@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Germpardy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Karla:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- LOGIN -->
+<main id="login" class="screen">
+  <h1 class="logo">Germpardy</h1>
+  <div class="login-box">
+    <label for="name">Dein Name</label>
+    <input id="name" type="text" maxlength="20" autocomplete="off">
+    <label for="code">Zugangscode</label>
+    <input id="code" type="password" autocomplete="off">
+    <p id="login-error" class="error" role="alert"></p>
+    <button id="login-btn" class="btn gold">Beitreten</button>
+  </div>
+</main>
+
+<!-- WARTERAUM -->
+<main id="lobby" class="screen hidden">
+  <h1 class="logo">Germpardy</h1>
+  <div id="lobby-player">
+    <div class="spinner" role="status" aria-label="Lädt"></div>
+    <p>Warte darauf, dass der Host das Spiel startet …</p>
+  </div>
+  <div id="lobby-host" class="hidden">
+    <p id="lobby-count"></p>
+    <ul id="lobby-list"></ul>
+    <button id="start-btn" class="btn gold big">Spiel starten</button>
+  </div>
+</main>
+
+<!-- SPIEL -->
+<div id="game" class="screen hidden">
+  <header class="topbar"><h1 class="logo small">Germpardy</h1></header>
+  <div id="turn" class="hidden">
+    <div id="turn-who"></div>
+    <button id="skip-turn" class="btn ghost hidden">Überspringen</button>
+  </div>
+  <div id="pagebar">
+    <span id="page-label"></span>
+    <button id="page-btn" class="btn gold hidden"></button>
+  </div>
+  <section id="board" aria-label="Spielbrett"></section>
+  <section id="players" aria-label="Spieler"></section>
+  <div id="side">
+    <aside id="scores" aria-label="Punktestand">
+      <h2>Punktestand</h2>
+      <ul id="score-list"></ul>
+    </aside>
+    <section id="host-card" class="hidden" aria-label="Host"></section>
+  </div>
+
+  <div id="question" class="overlay hidden">
+    <div id="q-card" class="q-card">
+      <div id="q-frame">
+        <p id="q-meta"></p>
+        <p id="q-text"></p>
+        <img id="q-image" class="hidden" alt="">
+        <p id="q-answer" class="hidden"></p>
+        <div id="q-timer" class="hidden"><span id="q-timer-num"></span></div>
+        <p id="q-media" class="hint"></p>
+        <div id="q-status"></div>
+      </div>
+      <ol id="buzz-order" class="hidden" aria-label="Reihenfolge der Buzzer"></ol>
+      <button id="steal-btn" class="btn buzz hidden"></button>
+      <div id="host-controls" class="hidden">
+        <div class="host-left">
+          <div id="quiz-controls" class="hidden">
+            <button id="clip-btn" class="btn gold"></button>
+            <button id="full-btn" class="btn gold"></button>
+            <small id="quiz-note" class="hint">Noch keine Musik-Datei in config.js eingetragen.</small>
+          </div>
+          <div id="judge"></div>
+          <div class="tools">
+            <button id="show-answer" class="btn gold">Antwort zeigen</button>
+            <button id="timer-btn" class="btn ghost">10-Sekunden-Timer</button>
+            <button id="close-q" class="btn ghost">Frage schließen</button>
+          </div>
+        </div>
+        <div id="host-answer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- immer sichtbar, sobald man eingeloggt ist -->
+<div id="actions" class="actions hidden">
+  <button id="avatar-btn" class="btn ghost hidden">Facecam malen</button>
+  <button id="lobby-btn" class="btn ghost hidden">Zum Warteraum</button>
+  <button id="reset-btn" class="btn ghost hidden">Spiel zurücksetzen</button>
+  <button id="logout-btn" class="btn ghost">Abmelden</button>
+</div>
+<div id="corner" class="hidden">
+  <div id="who"></div>
+  <label id="vol">Musik <input id="volume" type="range" min="0" max="100" value="15" aria-label="Lautstärke der Hintergrundmusik"> <span id="vol-pct">15%</span></label>
+  <label id="sfxvol">Effekte <input id="sfx-volume" type="range" min="0" max="100" value="60" aria-label="Lautstärke der Effekte"> <span id="sfx-pct">60%</span></label>
+</div>
+
+<!-- Facecam-Editor -->
+<div id="avatar-editor" class="overlay editor hidden">
+  <div class="q-card">
+    <h2 class="editor-title">Male dein Gesicht</h2>
+    <canvas id="draw" width="128" height="128" aria-label="Zeichenfläche"></canvas>
+    <div class="tools">
+      <button id="tool-pen" class="btn ghost">Stift</button>
+      <button id="tool-eraser" class="btn ghost">Radierer</button>
+      <button id="tool-fill" class="btn ghost">Farbeimer</button>
+    </div>
+    <div id="palette" role="group" aria-label="Farben"></div>
+    <div class="tools">
+      <label>Eigene Farbe <input id="custom" type="color" value="#ff5722"></label>
+      <label>Dicke <input id="brush" type="range" min="1" max="14" value="5"></label>
+    </div>
+    <div class="tools">
+      <button id="clear-draw" class="btn ghost">Leeren</button>
+      <button id="cancel-avatar" class="btn ghost">Abbrechen</button>
+      <button id="save-avatar" class="btn gold">Als Facecam speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rauch-Übergang -->
+<!-- Übergang zu Seite 2 -->
+<div id="page-trans" class="hidden"><div class="pt-band"></div><div class="pt-text"><small></small><strong></strong></div></div>
+
+<canvas id="smoke" class="hidden"></canvas>
+
+<script src="config.js"></script>
+<script type="module" src="script.js"></script>
+</body>
+</html>
