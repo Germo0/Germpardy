@@ -27,8 +27,8 @@ const CATEGORIES = [
     ["Welches Land wird als 'Land der Dichter und Denker' bezeichnet?", "Deutschland"],
     ["Wie nennt man das Reimschema ABAB?", "Kreuzreim"],
     ["Wie nennt man ein Gedicht mit 14 Zeilen?", "Sonett"],
-    ["Welcher deutsche Dichter schrieb das Werk „Faust“?", "Johann Wolfgang von Goethe"],
-    ["Vervollständige das Gedicht:\n\nEs war, als hätt der Himmel\nDie Erde still _____,\nDass sie im Blütenschimmer\nVon ihm nun träumen müsst.", "geküsst"] ]},
+    ["Welcher deutsche Dichter schrieb das Werk „Mondnacht“?", "Joseph von Eichendorff"],
+    ["Vervollständige das Gedicht:\n\nDie Luft ging durch die Felder,\nDie Ähren wogten sacht.\nEs rauschten leis _______,\nSo sternklar war die Nacht.", "die Wälder"] ]},
   { name: "Gaming", questions: [
     ["Wie heißt der Standard-Hauptcharakter in Minecraft?", "Steve/Alex"],
     ["Welches Soulslike-Spiel gilt als besonders einsteigerfreundlich?", "Elden Ring"],
@@ -39,14 +39,14 @@ const CATEGORIES = [
     ["In welchem Jahr fiel die Berliner Mauer?", "1989"],
     ["Wer war der erste Mensch auf dem Mond?", "Neil Armstrong"],
     ["Wer war der erste Bundeskanzler der Bundesrepublik Deutschland?", "Konrad Adenauer"],
-    ["Welcher französische König wurde „Sonnenkönig“ genannt?", "Ludwig XIV."],
-    ["In welcher Schlacht wurde Napoleon 1815 endgültig besiegt?", "Waterloo"] ]},
+    ["Welchen Spitznamen erhielt Julius Caesar von seinen Soldaten?", "Kahlkopf"],
+    ["Wie viele Jahre dauerte die Indonesisch-Malaiische Konfrontation?", "3 Jahre, (1963–1966)"] ]},
   { name: "Galaxie", questions: [
     ["Wie heißt der Stern im Zentrum unseres Sonnensystems?", "Die Sonne"],
     ["Wie heißt die Galaxie, in der sich unser Sonnensystem befindet?", "Milchstraße"],
     ["Wie nennt man ein Objekt, aus dem nicht einmal Licht entkommen kann?", "Schwarzes Loch"],
-    ["Wie heißt der größte Mond des Saturn?", "Titan"],
-    ["Wie heißt die uns am nächsten gelegene große Galaxie?", "Andromedagalaxie"] ]}
+    ["Wie viele bekannte Monde hat der Jupiter?", "115"],
+    ["Wie heißt der der Sonne nächstgelegene Stern?", "Proxima Centauri"] ]}
 ];
 
 /* ----- Seite 2, Ultimate-Frage und Spielregeln ----- */
@@ -60,15 +60,15 @@ const CATEGORIES_2 = [
   { name: "Essen", questions: [
     ["Aus welchem Land stammt die Paella?", "Spanien"],
     ["Was gilt als das teuerste Gewürz der Welt?", "Safran"],
-    ["Welches italienische Gericht besteht aus dünn geschnittenem rohem Rindfleisch, das meist mit Parmesan serviert wird?", "Carpaccio"],
     ["Wie nennt man das traditionelle osteuropäische Getränk aus fermentiertem Roggenbrot?", "Kwas"],
+    ["Welches italienische Gericht besteht aus dünn geschnittenem rohem Rindfleisch, das meist mit Parmesan serviert wird?", "Carpaccio"],
     ["Wie nennt man dieses Gericht?", "Balut" , "Balut.png"] ]},
   { name: "Filme", questions: [
     ["Welcher Film handelt von einem Clownfisch, der seinen Sohn sucht?", "Findet Nemo"],
     ["Wer spielt Jack Dawson in „Titanic“?", "Leonardo DiCaprio"],
-    ["Wer führte bei „Inception“ Regie?", "Christopher Nolan"],
+    ["Wer führte bei „Dune“ (2021) Regie?", "Denis Villeneuve"],
     ["Welcher Film gewann 1995 den Oscar als bester Film?", "Forrest Gump"],
-    ["Welcher Schauspieler ist für seine Rollen in über 1.000 indischen Filmen bekannt?", "Brahmanandam"] ]},
+    ["In wie vielen regulären Kinofilmen spielte Brad Pitt zwischen 2010 und 2015 (einschließlich) mit, inklusive Sprechrollen?", "11"] ]},
   { name: "Musik", quiz: true, questions: [      // 800 und 1000 Punkte = Musik-Fragen, siehe config.js
     ["Welcher Künstler veröffentlichte den Hit „Blinding Lights“?", "The Weeknd"],
     ["Welcher Musiker komponierte trotz seiner zunehmenden Taubheit weiter?", "Ludwig van Beethoven"],
@@ -78,7 +78,7 @@ const CATEGORIES_2 = [
   { name: "Mythologien", questions: [
     ["Wie heißt der Göttervater der griechischen Mythologie?", "Zeus"],
     ["Was waren die Eltern von Zeus?", "Titanen"],
-    ["Wie heißt die Göttin, die in der nordischen Mythologie über das Totenreich herrscht?", "Hel"],
+    ["Wie heißt die Welt, in der die nordischen Götter leben?", "Asgard"],
     ["Wie heißt die altägyptische Göttin des Nachthimmels?", "Nut"],
     ["Wie heißt der Fährmann, der die Toten über den Fluss Styx bringt?", "Charon"] ]}
 ];
