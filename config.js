@@ -30,6 +30,9 @@ window.GERMPARDY_CONFIG = {
     "GameMusik12.mp3"// "lied3.mp3",
   ],
 
+  // Testmusik: Diese Datei wird beim Klick auf "Musik testen" auf ALLEN Geräten abgespielt.
+  musicTest: "Testsound.mp3",
+
   // Musik-Fragen (Seite 2, Kategorie "Musik"): das Feld mit 800 und das Feld mit 1000 Punkten.
   //   clip     = die KURZE Datei (Ausschnitt)
   //   full     = die GANZE Musik
