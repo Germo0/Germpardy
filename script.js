@@ -7,6 +7,7 @@ const LOGO_FILE   = typeof CFG.logo === "string" ? CFG.logo : "";
 const MUSIC_LOBBY = typeof CFG.musicLobby === "string" ? CFG.musicLobby : "";
 const MUSIC_GAME  = Array.isArray(CFG.musicGame) ? CFG.musicGame.filter(x => typeof x === "string" && x) : [];
 const MUSIC_QUIZ  = Array.isArray(CFG.musicQuiz) ? CFG.musicQuiz : [];
+const MUSIC_TEST  = typeof CFG.musicTest === "string" ? CFG.musicTest : "";
 
 /* ============ EINSTELLUNGEN – hier anpassen ============ */
 const PLAYER_CODE = "GermPlayer0881";   // normaler Schlüssel für alle Spieler
@@ -86,18 +87,19 @@ const PAGE_FACTOR = [1, 2];            // Punkte-Faktor je Seite, z. B. [1, 2] =
 const WRONG_FACTOR = 0.5;              // Minuspunkte = Hälfte der Punkte
 const STEAL_FACTOR = 0.5;              // Klauen: Hälfte der Punkte
 const ULTIMATE_POINTS = 1000;
-const TIMER_SECONDS = 10;              // Länge des Timers, den der Host starten kann
+const TIMER_SECONDS = 8;               // Länge des Timers, den der Host starten kann
 const ULTIMATE = ["Welches ist das einzige Säugetier, das aktiv fliegen kann?", "Die Fledermaus"];
 
 /* ============ Gemeinsamer Firebase-Spielzustand (ein Raum: main) ============ */
 const ROOM = "rooms/main";
-const emptyState = () => ({ phase: "lobby", page: 0, turn: 0, order: [], host: null, players: {}, avatars: {}, used: {}, current: null });
+const emptyState = () => ({ phase: "lobby", page: 0, turn: 0, order: [], host: null, players: {}, avatars: {}, ready: {}, used: {}, current: null });
 let sharedState = emptyState();
 let membersByUid = {};
 let uidByName = {};
 let firebaseReady = false;
 let membersLoaded = false;
 let stateUnsubscribe = null, membersUnsubscribe = null, buzzUnsubscribe = null;
+let musicTestSeen = 0, testAudio = null;
 
 function load() { return sharedState; }
 function render() {
@@ -106,6 +108,10 @@ function render() {
   latest = s;
   if (s.page !== pageSeen) { if (pageSeen === 0 && s.page === 1 && view === "game") pageTransition(); pageSeen = s.page; }
   if (s.sfx && s.sfx.n !== sfxSeen) { sfxSeen = s.sfx.n; sfx(s.sfx.kind); }
+  if (s.musicTest && s.musicTest.n && s.musicTest.n !== musicTestSeen) {
+    musicTestSeen = s.musicTest.n;
+    playMusicTest(s.musicTest.file || MUSIC_TEST);
+  }
   if (me.role === "player" && membersLoaded && !uidByName[me.name]) return logout("Du wurdest vom Host aus dem Spiel entfernt.");
   const want = s.phase === "playing" ? "game" : "lobby";
   if (view === "lobby" && want === "game") return playIntro();
@@ -132,15 +138,16 @@ async function startFirebaseSync() {
   membersUnsubscribe = onValue(ref(database, `${ROOM}/members`), snap => {
     membersByUid = snap.val() || {}; uidByName = {}; membersLoaded = true;
     const entries = Object.entries(membersByUid).sort((a,b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
-    const players = {}, avatars = {}, order = [];
+    const players = {}, avatars = {}, ready = {}, order = [];
     for (const [uid, member] of entries) {
       if (!member || !member.name || member.role !== "player") continue;
       uidByName[member.name] = uid; order.push(member.name);
       players[member.name] = Number(sharedState.players?.[member.name] ?? 0);
+      ready[member.name] = member.ready === true;
       if (member.avatar) avatars[member.name] = member.avatar;
     }
     sharedState.players = players; sharedState.order = order;
-    sharedState.avatars = avatars;
+    sharedState.avatars = avatars; sharedState.ready = ready;
     const hostEntry = entries.find(([,m]) => m && m.role === "host");
     sharedState.host = hostEntry ? hostEntry[1].name : null;
     render();
@@ -151,9 +158,13 @@ async function startFirebaseSync() {
     for (const [uid, event] of Object.entries(events)) {
       if (event && event.name) {
         const c = sharedState.current;
-        if (c && c.stage === "buzz" && !c.wrong.includes(event.name) && !c.buzzed.includes(event.name)) {
-          c.buzzed.push(event.name);
-          set(ref(database, `${ROOM}/state`), sharedState).catch(console.error);
+        if (c && c.stage === "buzz") {
+          const wrong = Array.isArray(c.wrong) ? c.wrong : [];
+          const buzzed = Array.isArray(c.buzzed) ? c.buzzed : [];
+          if (!wrong.includes(event.name) && !buzzed.includes(event.name)) {
+            c.buzzed = [...buzzed, event.name];
+            set(ref(database, `${ROOM}/state`), sharedState).catch(console.error);
+          }
         }
         remove(ref(database, `${ROOM}/buzz/${uid}`)).catch(console.error);
       }
@@ -177,6 +188,28 @@ function update(fn) {
 /* ============ Hilfsfunktionen ============ */
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+/* ----- Wechselnde Spielinfos im Warteraum ----- */
+const LOBBY_TIPS = [
+  "Du hast nur 8 Sekunden, um die Frage zu beantworten!",
+  "Schnapp dir die Frage so schnell du kannst!",
+  "Manche Fragen sind schwerer als andere – manche wirken sogar unfair!",
+  "Wirst du gewinnen? Keine AI – hier gewinnt, wer mehr Luck hat!"
+];
+let lobbyTipIndex = 0;
+const lobbyTipText = document.getElementById("lobby-tip-text");
+const lobbyTipDots = document.querySelectorAll("#lobby-tips .lobby-tip-dots span");
+if (lobbyTipText) {
+  setInterval(() => {
+    lobbyTipText.classList.add("is-changing");
+    setTimeout(() => {
+      lobbyTipIndex = (lobbyTipIndex + 1) % LOBBY_TIPS.length;
+      lobbyTipText.textContent = LOBBY_TIPS[lobbyTipIndex];
+      lobbyTipDots.forEach((dot, i) => dot.classList.toggle("active", i === lobbyTipIndex));
+      lobbyTipText.classList.remove("is-changing");
+    }, 250);
+  }, 6000);
+}
 let me = JSON.parse(sessionStorage.getItem("jpardy_me") || "null");
 let view = null, intro = false, audio = null, latest = null, sfxSeen = (load().sfx || {}).n || 0, pageSeen = load().page || 0;
 const isHost = () => !!me && me.role === "host";
@@ -254,7 +287,7 @@ async function login() {
     }
     me = { name, role, uid: user.uid };
     sessionStorage.setItem("jpardy_me", JSON.stringify(me));
-    await set(ref(database, `${ROOM}/members/${user.uid}`), { name, role, joinedAt: Date.now() });
+    await set(ref(database, `${ROOM}/members/${user.uid}`), { name, role, joinedAt: Date.now(), ready: false });
     err.textContent = "";
     musicStart();
     if (!sharedState.avatars[name]) openEditor();
@@ -289,6 +322,8 @@ function showView(v) {
   $("corner").classList.toggle("hidden", !inside);
   $("actions").classList.toggle("hidden", !inside);
   $("avatar-btn").classList.toggle("hidden", !me);
+  $("music-test-btn").classList.toggle("hidden", !isHost());
+  $("end-session-btn").classList.toggle("hidden", !isHost());
   $("reset-btn").classList.toggle("hidden", !(isHost() && v === "game"));
   $("lobby-btn").classList.toggle("hidden", !(isHost() && v === "game"));
   $("who").textContent = me ? (isHost() ? `Host: ${me.name}` : `Spieler: ${me.name}`) : "";
@@ -304,6 +339,17 @@ function avatarEl(s, name, cls = "") {
 function renderLobby(s) {
   $("lobby-player").classList.toggle("hidden", isHost());
   $("lobby-host").classList.toggle("hidden", !isHost());
+  const readyBtn = $("ready-btn");
+  if (!isHost() && me?.uid) {
+    const ready = !!s.ready?.[me.name];
+    readyBtn.classList.remove("hidden");
+    readyBtn.classList.toggle("active", ready);
+    readyBtn.textContent = ready ? "✓ Bereit" : "Bereit";
+    readyBtn.onclick = () => set(ref(database, `${ROOM}/members/${me.uid}/ready`), !ready)
+      .catch(err => console.error("Bereitschaft konnte nicht gespeichert werden:", err));
+  } else {
+    readyBtn.classList.add("hidden");
+  }
   if (!isHost()) return;
   const names = ordered(s);
   $("lobby-count").textContent = names.length ? `${names.length} im Warteraum (Reihenfolge = Beitrittszeit)` : "Noch niemand im Warteraum.";
@@ -311,8 +357,9 @@ function renderLobby(s) {
   const list = $("lobby-list"); list.innerHTML = "";
   names.forEach((n, i) => {
     const li = el("li"), kick = el("button", "btn ghost", "Entfernen");
+    const status = el("small", s.ready?.[n] ? "ready-label" : "not-ready-label", s.ready?.[n] ? "✓ Bereit" : "Noch nicht bereit");
     kick.onclick = () => { const uid = uidByName[n]; if (uid) remove(ref(database, `${ROOM}/members/${uid}`)).catch(console.error); update(st => kickPlayer(st, n)); };
-    li.append(el("span", "rank", (i + 1) + "."), avatarEl(s, n), el("strong", "", n), kick); list.appendChild(li);
+    li.append(el("span", "rank", (i + 1) + "."), avatarEl(s, n), el("strong", "", n), status, kick); list.appendChild(li);
   });
 }
 $("start-btn").onclick = () => update(s => { s.phase = "playing"; });
@@ -321,10 +368,34 @@ function renderBoard(s) {
   const b = $("board"); b.innerHTML = "";
   if (s.page === 2) {                       // Ultimate läuft oder Spiel beendet
     const names = ordered(s), p = el("div", "endpanel");
-    p.append(el("h2", "", s.current ? "Ultimate-Frage läuft …" : "Spiel beendet"));
-    if (!s.current && names.length) {
-      const max = Math.max(...names.map(n => s.players[n])), top = names.filter(n => s.players[n] === max);
-      p.append(el("p", "", `${top.length > 1 ? "Unentschieden" : "Gewinner"}: ${top.join(" & ")} (${max} Punkte)`));
+    if (s.current) {
+      p.append(el("h2", "", "ULTIMATE-FRAGE LÄUFT …"));
+      b.appendChild(p); return;
+    }
+    p.classList.add("final-results");
+    p.append(el("div", "winner-flash", "★  SPIEL BEENDET  ★"));
+    p.append(el("h2", "", "DIE SIEGER"));
+    if (names.length) {
+      const ranked = names.map(name => ({ name, points: Number(s.players[name] || 0), avatar: s.avatars[name] }))
+        .sort((a, z) => z.points - a.points);
+      const podium = el("div", "podium");
+      const positions = [
+        { rank: 2, item: ranked[1], cls: "second" },
+        { rank: 1, item: ranked[0], cls: "first" },
+        { rank: 3, item: ranked[2], cls: "third" }
+      ];
+      positions.forEach(pos => {
+        if (!pos.item) return;
+        const card = el("div", `podium-place ${pos.cls}`);
+        const medal = el("div", "podium-medal", pos.rank === 1 ? "👑" : pos.rank === 2 ? "🥈" : "🥉");
+        const face = pos.item.avatar ? el("img", "podium-avatar") : el("div", "podium-avatar podium-placeholder", pos.item.name.slice(0,1).toUpperCase());
+        if (pos.item.avatar) { face.src = pos.item.avatar; face.alt = ""; }
+        card.append(medal, face, el("strong", "podium-name", pos.item.name), el("span", "podium-points", `${pos.item.points} Punkte`), el("div", "podium-step", `${pos.rank}. PLATZ`));
+        podium.appendChild(card);
+      });
+      p.appendChild(podium);
+      if (ranked.length > 3) p.append(el("p", "other-players", `Weitere Spieler: ${ranked.slice(3).map(x => x.name).join(", ")}`));
+      if (ranked.length > 1 && ranked[0].points === ranked[1].points) p.append(el("p", "hint", "Punktgleichstand auf dem ersten Platz"));
     }
     b.appendChild(p); return;
   }
@@ -534,14 +605,26 @@ function renderQuestion(s) {
   cur.buzzed.forEach(n => ol.appendChild(el("li", "", n + (cur.wrong.includes(n) ? " (falsch)" : ""))));
 
   // Button für die Spieler (nicht für den, der falsch lag)
-  const sb = $("steal-btn"), pressed = !isHost() && cur.buzzed.includes(me.name);
-  sb.classList.toggle("hidden", isHost() || cur.stage !== "buzz" || cur.wrong.includes(me.name) || (cur.ultimate && !cur.eligible.includes(me.name)));
+  const sb = $("steal-btn");
+  const buzzed = Array.isArray(cur.buzzed) ? cur.buzzed : [];
+  const wrong = Array.isArray(cur.wrong) ? cur.wrong : [];
+  const eligible = Array.isArray(cur.eligible) ? cur.eligible : [];
+  const playerCanBuzz = !!me && me.role === "player" && cur.stage === "buzz"
+    && !wrong.includes(me.name) && (!cur.ultimate || eligible.includes(me.name));
+  const pressed = !!me && buzzed.includes(me.name);
+  sb.classList.toggle("hidden", !playerCanBuzz);
   sb.textContent = pressed ? "Gebuzzert!" : cur.ultimate ? "BUZZ!" : "KLAUEN!";
   sb.disabled = pressed;
   sb.onclick = () => {
     const c = sharedState.current;
-    if (c && c.stage === "buzz" && !c.wrong.includes(me.name) && !c.buzzed.includes(me.name))
-      set(ref(database, `${ROOM}/buzz/${me.uid}`), { name: me.name, at: Date.now() }).catch(console.error);
+    if (!me || !c || c.stage !== "buzz") return;
+    const alreadyBuzzed = Array.isArray(c.buzzed) ? c.buzzed : [];
+    const alreadyWrong = Array.isArray(c.wrong) ? c.wrong : [];
+    if (!alreadyWrong.includes(me.name) && !alreadyBuzzed.includes(me.name))
+      set(ref(database, `${ROOM}/buzz/${me.uid}`), { name: me.name, at: Date.now() }).catch(err => {
+        console.error("Buzzer konnte nicht gesendet werden:", err);
+        alert("Dein Buzzer konnte nicht gesendet werden. Bitte prüfe die Firebase-Datenbankregeln.");
+      });
   };
 
   // Host-Steuerung
@@ -580,6 +663,19 @@ $("reset-btn").onclick = () => {
 
 $("lobby-btn").onclick = () => {
   if (confirm("Alle Spieler zurück in den Warteraum schicken?")) update(s => { s.phase = "lobby"; s.current = null; });
+};
+
+$("end-session-btn").onclick = async () => {
+  if (!isHost()) return;
+  if (!confirm("Sitzung wirklich beenden? Alle Spieler werden entfernt und Punkte, Fragen sowie Bereitschaftsdaten gelöscht.")) return;
+  try {
+    await remove(ref(database, ROOM));
+    sessionStorage.removeItem("jpardy_me");
+    location.reload();
+  } catch (err) {
+    console.error("Sitzung konnte nicht beendet werden:", err);
+    alert("Die Sitzung konnte nicht beendet werden. Prüfe die Firebase-Datenbankregeln.");
+  }
 };
 
 /* ============ Start-Übergang: epischer Sound + Rauch ============ */
@@ -715,6 +811,21 @@ const PROG = [   // Cmaj7 – Am7 – Dm9 – G7
 const PENTA = [392, 440, 523.25, 587.33, 659.25, 783.99, 880];
 
 const currentMode = () => view === "game" ? "game" : "lobby";
+
+function playMusicTest(file) {
+  if (!file) return;
+  try {
+    if (testAudio) { testAudio.pause(); testAudio.currentTime = 0; }
+    testAudio = new Audio(file);
+    testAudio.volume = Math.max(0, Math.min(1, volPct / 100));
+    testAudio.play().catch(err => console.warn("[GERMPARDY] Musiktest konnte nicht automatisch starten:", err));
+  } catch (err) { console.error("[GERMPARDY] Musiktest:", err); }
+}
+$("music-test-btn").onclick = () => {
+  if (!isHost()) return;
+  if (!MUSIC_TEST) return alert("Trage in config.js unter musicTest einen Dateinamen ein.");
+  update(st => { st.musicTest = { n: Date.now(), file: MUSIC_TEST }; });
+};
 
 function musicStart() {
   if (music) {      // läuft schon: nur nach blockiertem Autoplay fortsetzen
